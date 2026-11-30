@@ -15,6 +15,11 @@ Verification, two levels:
 - On ren's machine / CI (real Chromium): `tests/test_healer_live.py`
   deliberately drops the `data-test` primaries, heals to the `#id`
   fallbacks, and still logs in — the deliberately-broken-locator proof.
+- Cross-site (2026-11-30): the same idea on the-internet.herokuapp.com.
+  Its login form has no `data-test` and no placeholder, so the chain is
+  `#id` -> `name` -> `role` (button: submit selector -> text -> role),
+  selected with `heal_login(..., site="the-internet")`;
+  `tests/test_healer_live_the_internet.py` drops the `#id` primaries.
 """
 
 from __future__ import annotations
@@ -54,6 +59,37 @@ LOGIN_LOCATORS: dict[str, list[str]] = {
         "text=Login",
         'role=button[name="Login"]',
     ],
+}
+
+THE_INTERNET_URL = "https://the-internet.herokuapp.com/login"
+
+# the-internet login form (verified against the live page 2026-11-29):
+# both inputs carry id + name and a <label for=...> (Username / Password),
+# there is NO placeholder, and the submit button has no id/name — so the
+# saucedemo placeholder fallback cannot be reused here. Chain per plan:
+# primary #id -> name attribute -> role (button: submit -> text -> role).
+THE_INTERNET_LOCATORS: dict[str, list[str]] = {
+    "username": [
+        "#username",
+        'input[name="username"]',
+        'role=textbox[name="Username"]',
+    ],
+    "password": [
+        "#password",
+        'input[name="password"]',
+        'role=textbox[name="Password"]',
+    ],
+    "login-button": [
+        "button[type=submit]",
+        "text=Login",
+        'role=button[name="Login"]',
+    ],
+}
+
+# site name -> (login page URL, locator chains)
+SITES: dict[str, tuple[str, dict[str, list[str]]]] = {
+    "saucedemo": (TARGET_URL, LOGIN_LOCATORS),
+    "the-internet": (THE_INTERNET_URL, THE_INTERNET_LOCATORS),
 }
 
 
@@ -114,19 +150,21 @@ def heal(page, element: str, candidates: list[str] | None = None) -> dict:
     return record
 
 
-def heal_login(page, broken: tuple[str, ...] = ()) -> list[dict]:
-    """Heal the three saucedemo login elements on the live login page.
+def heal_login(page, broken: tuple[str, ...] = (), site: str = "saucedemo") -> list[dict]:
+    """Heal the three login elements of `site` on its live login page.
 
     `broken` names elements whose primary locator is treated as gone —
     the deliberately-broken scenario. Returns one record per element.
+    `site` is "saucedemo" (default) or "the-internet".
     """
-    page.goto(TARGET_URL)
+    url, locators = SITES[site]
+    page.goto(url)
     records = []
-    for element, candidates in LOGIN_LOCATORS.items():
+    for element, candidates in locators.items():
         usable = candidates[1:] if element in broken else candidates
         record = heal(page, element, usable)
-        # The primary stays the data-test locator even when the broken
-        # scenario skips it — that is the locator that failed.
+        # The primary stays the site's primary locator even when the
+        # broken scenario skips it — that is the locator that failed.
         record["primary"] = candidates[0]
         records.append(record)
     return records
