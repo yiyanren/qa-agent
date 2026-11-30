@@ -59,14 +59,17 @@ pytest --collect-only -q   # 应收集到 5 条：手写 1 条 + 生成 4 条
 跨站实验（2026-11-30）：`heal_login` 加了 `site` 参数，the-internet
 用单独的 `THE_INTERNET_LOCATORS`——本站没有 `data-test`、没有
 placeholder，链是 `#id` → `name` → `role`（按钮：
-`button[type=submit]` → `role` → `text=Login`），兜底依据已对登录页
-实查（两字段有 id + name + `<label for>`，按钮无 id/name）。
+`button[type=submit]` → `role=button` → `button.radius`），兜底依据
+已对登录页实查（两字段有 id + name + `<label for>`，按钮无 id/name）。
 `tests/test_healer_live_the_internet.py` 跳过三个 `#id` 主定位器，
 靠 name / role 自愈后登录进 `/secure`；新链另有 4 条假页面单测。
-第一次 CI（run 46416602452）红了：按钮链原顺序里 `text=Login` 排在
-role 前面，它同时匹配页面标题 “Login Page”，count=2 被当成命中、
-click 时严格模式冲突。已按实测把 role 前置到 text 之前，待下一次
-CI 证明。
+前两次 CI（run 46416602452、46417569671）都红了：先是 `text=Login`
+同时匹配页面标题 “Login Page”（count=2，click 严格模式冲突）；
+把 role 前置后仍红——无障碍快照显示按钮的可达名是“<图标> Login”，
+以 Font Awesome 图标字形开头，`role[name="Login"]` 匹配不上。
+页面只有一个按钮，故按钮兜底改用裸 `role=button` 并删掉
+`text=Login`，待下一次 CI 证明（job 日志需仓库 admin 权限读不到，
+失败行是结合快照与 DOM 的推断，不是直读日志）。
 
 ```bash
 python -m qa_agent.agents.healer --demo   # 不用浏览器可验：三个 data-test 全坏，靠 #id 找回，自愈率 1.00，写 reports/heal-summary.json
