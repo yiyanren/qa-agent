@@ -63,14 +63,19 @@ LOGIN_LOCATORS: dict[str, list[str]] = {
 
 THE_INTERNET_URL = "https://the-internet.herokuapp.com/login"
 
-# the-internet login form (verified against the live page 2026-11-29):
-# both inputs carry id + name and a <label for=...> (Username / Password),
-# there is NO placeholder, and the submit button has no id/name — so the
-# saucedemo placeholder fallback cannot be reused here. Chain: primary
-# #id -> name attribute -> role. For the button, role comes BEFORE text:
-# `text=Login` also matches the "Login Page" <h2>, so resolve() accepted
-# it (count 2 > 0) and the click died on a strict-mode violation — that
-# is what turned CI run 46416602452 red on 2026-11-30.
+# the-internet login form (verified against the live page 2026-11-29,
+# accessibility snapshot re-checked 2026-11-30): both inputs carry id +
+# name and a <label for=...> (Username / Password), there is NO
+# placeholder, and the submit button has no id/name — so the saucedemo
+# placeholder fallback cannot be reused here. Chain: primary #id ->
+# name attribute -> role. Two button lessons from red CI runs
+# 46416602452 / 46417569671 (job logs need repo admin, so the exact
+# failure line is inferred, not read): `text=Login` also matches the
+# "Login Page" <h2> (count 2, click dies on strict mode), and the
+# button's accessible name is "<icon> Login" — it starts with a Font
+# Awesome glyph, so role[name="Login"] does not match it either. The
+# page has exactly ONE button, so bare `role=button` is the precise
+# fallback; text=Login is dropped from this chain entirely.
 THE_INTERNET_LOCATORS: dict[str, list[str]] = {
     "username": [
         "#username",
@@ -84,8 +89,8 @@ THE_INTERNET_LOCATORS: dict[str, list[str]] = {
     ],
     "login-button": [
         "button[type=submit]",
-        'role=button[name="Login"]',
-        "text=Login",
+        "role=button",
+        "button.radius",
     ],
 }
 
