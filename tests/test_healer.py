@@ -132,8 +132,9 @@ def test_the_internet_primary_works_no_healing_needed():
     assert record["attempts"] == 1
 
 
-def test_the_internet_broken_ids_heal_via_name_and_text():
-    # All #id primaries gone: fields heal via name, button via text.
+def test_the_internet_broken_ids_heal_via_name_and_role():
+    # All #id primaries gone: fields heal via name, button via role
+    # (role precedes text=Login, which also matches the "Login Page" h2).
     present = {
         sel
         for candidates in THE_INTERNET_LOCATORS.values()
@@ -150,7 +151,7 @@ def test_the_internet_broken_ids_heal_via_name_and_text():
     assert [r["healed_with"] for r in records] == [
         'input[name="username"]',
         'input[name="password"]',
-        "text=Login",
+        'role=button[name="Login"]',
     ]
     assert heal_rate(records) == 1.0
 
