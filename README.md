@@ -146,6 +146,49 @@ python -m qa_agent.graph --case cases/the-internet-login.yaml  # 真跑，需 Ch
 `heal_login` 的目标站都没改），本站“破坏 #id 后靠 name / role 找回”
 的自愈实验还没做，是下一步的可选项，不是这次已完成的部分。
 
+## 架构图
+
+```mermaid
+flowchart LR
+    subgraph inputs["输入：cases/*.yaml"]
+        A["cases/saucedemo-login.yaml<br/>standard_user / secret_sauce"]
+        B["cases/the-internet-login.yaml<br/>tomsmith / SuperSecretPassword!"]
+    end
+    subgraph main["主图：build_graph() · LangGraph · 确定性 · 无需 LLM key"]
+        P["Planner<br/>planner_node"]
+        G["Generator<br/>generator_node"]
+        E["Executor<br/>executor_node"]
+        N["Analyzer<br/>analyzer_node"]
+        R["Reporter<br/>reporter_node"]
+        P --> G --> E --> N --> R
+    end
+    subgraph outputs["产出"]
+        T["tests/generated/*.py"]
+        S["reports/summary.json"]
+        Y["reports/analysis-summary.json"]
+    end
+    CI["GitHub Actions · test.yml<br/>pytest tests/ -v · 2026-11-27：44/44 全绿"]
+    H["Healer · heal_login()<br/>独立定位器兜底 · 只针对 saucedemo · 不在主图"]
+    A --> P
+    B --> P
+    G --> T
+    R --> S
+    R --> Y
+    T --> CI
+```
+
+图注（诚实边界）：
+
+- Healer 不在主图里：build_graph() 只有 5 个节点，没有 heal 节点；
+  heal_login 只由 tests/test_healer_live.py 调用，目前只针对
+  saucedemo，the-internet 跨站自愈实验还没做，所以画在主图之外。
+- tools/ 下的 playwright_mcp.py / allure_tools.py 目前各只有一行
+  docstring、全仓库无 import，图里不画成已接线组件。
+- state.py 的 TestState 是 Day 1 的 dataclass，主图实际传递的是
+  graph.py 的 GraphState。
+- 图已用 Mermaid 11 解析器验证（parse 通过，flowchart-v2）；
+  完整视觉渲染以 GitHub 渲染为准。
+
 ## 指标（真跑，2026-11-27 CI）
 
 数字依据 GitHub Actions run 45983821637（44/44 全过）。
