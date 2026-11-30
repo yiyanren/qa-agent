@@ -10,6 +10,7 @@ import pytest
 
 from qa_agent.agents.healer import (
     LOGIN_LOCATORS,
+    THE_INTERNET_LOCATORS,
     _FakePage,
     demo_summary,
     heal,
@@ -118,3 +119,55 @@ def test_demo_summary_writes_file(tmp_path):
     result = demo_summary(tmp_path / "heal-summary.json")
     assert result["heal_rate"] == 1.0
     assert result["records"][0]["healed_with"] == "#user-name"
+
+
+# --- the-internet chain (Day 13-14 cross-site experiment, fake page) ---
+
+
+def test_the_internet_primary_works_no_healing_needed():
+    page = _page_with(*THE_INTERNET_LOCATORS["username"])
+    record = heal(page, "username", THE_INTERNET_LOCATORS["username"])
+    assert record["success"] is True
+    assert record["healed_with"] == "#username"
+    assert record["attempts"] == 1
+
+
+def test_the_internet_broken_ids_heal_via_name_and_text():
+    # All #id primaries gone: fields heal via name, button via text.
+    present = {
+        sel
+        for candidates in THE_INTERNET_LOCATORS.values()
+        for sel in candidates
+        if not sel.startswith("#")
+    }
+    records = heal_login(
+        _FakePage(present),
+        broken=("username", "password", "login-button"),
+        site="the-internet",
+    )
+    assert len(records) == 3
+    assert all(r["success"] for r in records)
+    assert [r["healed_with"] for r in records] == [
+        'input[name="username"]',
+        'input[name="password"]',
+        "text=Login",
+    ]
+    assert heal_rate(records) == 1.0
+
+
+def test_the_internet_falls_through_to_role():
+    # Only the role candidate survives for the username field.
+    page = _page_with('role=textbox[name="Username"]')
+    record = heal(page, "username", THE_INTERNET_LOCATORS["username"])
+    assert record["success"] is True
+    assert record["healed_with"] == 'role=textbox[name="Username"]'
+    assert record["attempts"] == 3
+
+
+def test_the_internet_nothing_matches_records_failure():
+    page = _page_with()
+    record = heal(page, "password", THE_INTERNET_LOCATORS["password"])
+    assert record["success"] is False
+    assert record["healed_with"] is None
+    assert record["attempts"] == len(THE_INTERNET_LOCATORS["password"])
+    assert record["tried"] == THE_INTERNET_LOCATORS["password"]
