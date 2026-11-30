@@ -4,9 +4,11 @@ Runs on ren's machine or in CI (where Chromium is installed), not in
 this VM. All three `#id` primaries are skipped on purpose; the Healer
 must recover each element through its name / role fallback and the
 login must still succeed — the cross-site deliberately-broken proof.
-First CI run (46416602452) failed: `text=Login` also matches the
-"Login Page" <h2>, so it was accepted with count 2 and the click hit
-a strict-mode violation; the button chain now tries role before text.
+First two CI runs (46416602452, 46417569671) failed. The accessibility
+snapshot explains the button: its accessible name is "<icon> Login"
+(Font Awesome glyph first), so role[name="Login"] cannot match, and
+`text=Login` also matches the "Login Page" <h2>. The page has exactly
+one button, so the chain now falls back to bare `role=button`.
 """
 
 from playwright.sync_api import Page, expect
@@ -24,7 +26,7 @@ def test_healed_login_the_internet(page: Page):
     assert [r["healed_with"] for r in records] == [
         'input[name="username"]',
         'input[name="password"]',
-        'role=button[name="Login"]',
+        "role=button",
     ]
 
     by_element = {r["element"]: r["locator"] for r in records}
