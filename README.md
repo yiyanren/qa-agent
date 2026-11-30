@@ -56,14 +56,17 @@ pytest --collect-only -q   # 应收集到 5 条：手写 1 条 + 生成 4 条
 真浏览器验证在 `tests/test_healer_live.py`（故意跳过三个 `data-test`
 主定位器，靠 `#id` 兜底仍能登录成功）。
 
-跨站实验（2026-11-30，本地实现、待 CI 真跑证明）：`heal_login` 加了
-`site` 参数，the-internet 用单独的 `THE_INTERNET_LOCATORS`——本站没有
-`data-test`、没有 placeholder，链是 `#id` → `name` → `role`（按钮：
-`button[type=submit]` → `text=Login` → `role`），兜底依据已对登录页
+跨站实验（2026-11-30）：`heal_login` 加了 `site` 参数，the-internet
+用单独的 `THE_INTERNET_LOCATORS`——本站没有 `data-test`、没有
+placeholder，链是 `#id` → `name` → `role`（按钮：
+`button[type=submit]` → `role` → `text=Login`），兜底依据已对登录页
 实查（两字段有 id + name + `<label for>`，按钮无 id/name）。
 `tests/test_healer_live_the_internet.py` 跳过三个 `#id` 主定位器，
-预期靠 name / text 自愈后登录进 `/secure`；新链另有 4 条假页面单测。
-role 定位器还没真跑验证，以 CI 实测为准。
+靠 name / role 自愈后登录进 `/secure`；新链另有 4 条假页面单测。
+第一次 CI（run 46416602452）红了：按钮链原顺序里 `text=Login` 排在
+role 前面，它同时匹配页面标题 “Login Page”，count=2 被当成命中、
+click 时严格模式冲突。已按实测把 role 前置到 text 之前，待下一次
+CI 证明。
 
 ```bash
 python -m qa_agent.agents.healer --demo   # 不用浏览器可验：三个 data-test 全坏，靠 #id 找回，自愈率 1.00，写 reports/heal-summary.json
