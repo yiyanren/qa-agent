@@ -52,9 +52,18 @@ pytest --collect-only -q   # 应收集到 5 条：手写 1 条 + 生成 4 条
 （`data-test` → `#id` / `name` → `placeholder` / 文本 → `role`），
 每次尝试都记下来，跑完能报自愈率。实现在
 `src/qa_agent/agents/healer.py`（`resolve` / `heal` / `heal_login` /
-`heal_rate`），假页面演示与单测在 `tests/test_healer.py`（9 条），
+`heal_rate`），假页面演示与单测在 `tests/test_healer.py`（13 条），
 真浏览器验证在 `tests/test_healer_live.py`（故意跳过三个 `data-test`
 主定位器，靠 `#id` 兜底仍能登录成功）。
+
+跨站实验（2026-11-30，本地实现、待 CI 真跑证明）：`heal_login` 加了
+`site` 参数，the-internet 用单独的 `THE_INTERNET_LOCATORS`——本站没有
+`data-test`、没有 placeholder，链是 `#id` → `name` → `role`（按钮：
+`button[type=submit]` → `text=Login` → `role`），兜底依据已对登录页
+实查（两字段有 id + name + `<label for>`，按钮无 id/name）。
+`tests/test_healer_live_the_internet.py` 跳过三个 `#id` 主定位器，
+预期靠 name / text 自愈后登录进 `/secure`；新链另有 4 条假页面单测。
+role 定位器还没真跑验证，以 CI 实测为准。
 
 ```bash
 python -m qa_agent.agents.healer --demo   # 不用浏览器可验：三个 data-test 全坏，靠 #id 找回，自愈率 1.00，写 reports/heal-summary.json
@@ -142,9 +151,11 @@ python -m qa_agent.graph --case cases/the-internet-login.yaml  # 真跑，需 Ch
 44 条全过，5 条 the-internet 用例（手写 1 + 生成 4）首次真绿，
 指标见下一节。Analyzer 第一次真实失败分类仍待一次真实失败样本。
 
-诚实边界：Healer 仍是 saucedemo 专用的（`LOGIN_LOCATORS` 与
-`heal_login` 的目标站都没改），本站“破坏 #id 后靠 name / role 找回”
-的自愈实验还没做，是下一步的可选项，不是这次已完成的部分。
+诚实边界（2026-11-30 更新）：Healer 跨站实验已在本地实现——
+`heal_login` 带 `site` 参数、the-internet 有独立定位链、live 测试与
+4 条新链单测都已写好，本地 37 条无浏览器单测全过、collect-only
+49 条；但 live 测试还没真跑，是否真绿待推送后 CI 证明，见 Day 8–10
+一节的跨站实验段。
 
 ## 架构图
 
@@ -180,8 +191,9 @@ flowchart LR
 图注（诚实边界）：
 
 - Healer 不在主图里：build_graph() 只有 5 个节点，没有 heal 节点；
-  heal_login 只由 tests/test_healer_live.py 调用，目前只针对
-  saucedemo，the-internet 跨站自愈实验还没做，所以画在主图之外。
+  heal_login 由 tests/test_healer_live.py 与
+  tests/test_healer_live_the_internet.py 调用（跨站实验 2026-11-30
+  已实现、待 CI 证明），所以画在主图之外。
 - tools/ 下的 playwright_mcp.py / allure_tools.py 目前各只有一行
   docstring、全仓库无 import，图里不画成已接线组件。
 - state.py 的 TestState 是 Day 1 的 dataclass，主图实际传递的是
