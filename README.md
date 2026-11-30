@@ -68,7 +68,9 @@ placeholder，链是 `#id` → `name` → `role`（按钮：
 把 role 前置后仍红——无障碍快照显示按钮的可达名是“<图标> Login”，
 以 Font Awesome 图标字形开头，`role[name="Login"]` 匹配不上。
 页面只有一个按钮，故按钮兜底改用裸 `role=button` 并删掉
-`text=Login`，待下一次 CI 证明（job 日志需仓库 admin 权限读不到，
+`text=Login`。第三次 CI（run 46423301502）已全绿：49 条全过，
+按钮经裸 `role=button` 自愈、登录进 `/secure`，跨站自愈经 CI
+证明（job 日志需仓库 admin 权限读不到，
 失败行是结合快照与 DOM 的推断，不是直读日志）。
 
 ```bash
@@ -157,11 +159,10 @@ python -m qa_agent.graph --case cases/the-internet-login.yaml  # 真跑，需 Ch
 44 条全过，5 条 the-internet 用例（手写 1 + 生成 4）首次真绿，
 指标见下一节。Analyzer 第一次真实失败分类仍待一次真实失败样本。
 
-诚实边界（2026-11-30 更新）：Healer 跨站实验已在本地实现——
-`heal_login` 带 `site` 参数、the-internet 有独立定位链、live 测试与
-4 条新链单测都已写好，本地 37 条无浏览器单测全过、collect-only
-49 条；但 live 测试还没真跑，是否真绿待推送后 CI 证明，见 Day 8–10
-一节的跨站实验段。
+诚实边界（2026-11-30 更新）：Healer 跨站实验已完成并经 CI 证明
+（run 46423301502，49 条全过）——`heal_login` 带 `site` 参数、
+the-internet 有独立定位链，live 测试跳过三个 `#id` 靠 name / role
+自愈后登录成功，见 Day 8–10 一节的跨站实验段。
 
 ## 架构图
 
@@ -184,7 +185,7 @@ flowchart LR
         S["reports/summary.json"]
         Y["reports/analysis-summary.json"]
     end
-    CI["GitHub Actions · test.yml<br/>pytest tests/ -v · 2026-11-27：44/44 全绿"]
+    CI["GitHub Actions · test.yml<br/>pytest tests/ -v · 2026-11-30：49/49 全绿"]
     H["Healer · heal_login()<br/>独立定位器兜底 · 只针对 saucedemo · 不在主图"]
     A --> P
     B --> P
@@ -199,7 +200,7 @@ flowchart LR
 - Healer 不在主图里：build_graph() 只有 5 个节点，没有 heal 节点；
   heal_login 由 tests/test_healer_live.py 与
   tests/test_healer_live_the_internet.py 调用（跨站实验 2026-11-30
-  已实现、待 CI 证明），所以画在主图之外。
+  已由 CI 证明，run 46423301502），所以画在主图之外。
 - tools/ 下的 playwright_mcp.py / allure_tools.py 目前各只有一行
   docstring、全仓库无 import，图里不画成已接线组件。
 - state.py 的 TestState 是 Day 1 的 dataclass，主图实际传递的是
@@ -207,22 +208,22 @@ flowchart LR
 - 图已用 Mermaid 11 解析器验证（parse 通过，flowchart-v2）；
   完整视觉渲染以 GitHub 渲染为准。
 
-## 指标（真跑，2026-11-27 CI）
+## 指标（真跑，2026-11-30 CI）
 
-数字依据 GitHub Actions run 45983821637（44/44 全过）。
+数字依据 GitHub Actions run 46423301502（49/49 全过）。
 
 | 指标 | 数字 |
 |---|---|
-| 测试总数 / 通过 | 44 / 44，通过率 100% |
+| 测试总数 / 通过 | 49 / 49，通过率 100% |
 | saucedemo 登录 | 5 条（手写 1 + 生成 4） |
-| the-internet 登录 | 5 条（手写 1 + 生成 4，首次真绿） |
-| 无浏览器单测 | 33 条（分站 4 + Analyzer 13 + 接线 7 + Healer 9） |
-| Healer 真浏览器验证 | 1 条通过（跳过 data-test、靠 #id 兜底） |
+| the-internet 登录 | 5 条（手写 1 + 生成 4） |
+| 无浏览器单测 | 37 条（分站 4 + Analyzer 13 + 接线 7 + Healer 13） |
+| Healer 真浏览器验证 | 2 条通过（saucedemo 跳 data-test 靠 #id；the-internet 跳 #id 靠 name / role） |
 | Flaky 率 | 0.00（本次绿跑 0 条失败的直接结果） |
 | 自愈率 | 1.00（healer --demo 假页面 3/3，见 reports/heal-summary.json） |
 
 边界：自愈率 1.00 是 healer --demo 在假页面上的 3/3，不是 CI 实测
-自愈率；CI 里只有 1 条 Healer 真浏览器验证，与自愈率分开计。
+自愈率；CI 里有 2 条 Healer 真浏览器验证，与自愈率分开计。
 本地 reports/summary.json 仍是旧的 saucedemo dry-run collect-only
 数据，未作为真跑数字引用。
 
