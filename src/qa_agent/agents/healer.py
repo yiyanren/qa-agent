@@ -66,8 +66,11 @@ THE_INTERNET_URL = "https://the-internet.herokuapp.com/login"
 # the-internet login form (verified against the live page 2026-11-29):
 # both inputs carry id + name and a <label for=...> (Username / Password),
 # there is NO placeholder, and the submit button has no id/name — so the
-# saucedemo placeholder fallback cannot be reused here. Chain per plan:
-# primary #id -> name attribute -> role (button: submit -> text -> role).
+# saucedemo placeholder fallback cannot be reused here. Chain: primary
+# #id -> name attribute -> role. For the button, role comes BEFORE text:
+# `text=Login` also matches the "Login Page" <h2>, so resolve() accepted
+# it (count 2 > 0) and the click died on a strict-mode violation — that
+# is what turned CI run 46416602452 red on 2026-11-30.
 THE_INTERNET_LOCATORS: dict[str, list[str]] = {
     "username": [
         "#username",
@@ -81,8 +84,8 @@ THE_INTERNET_LOCATORS: dict[str, list[str]] = {
     ],
     "login-button": [
         "button[type=submit]",
-        "text=Login",
         'role=button[name="Login"]',
+        "text=Login",
     ],
 }
 
